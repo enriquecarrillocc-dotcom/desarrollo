@@ -27,28 +27,127 @@ jobs:
           const write = (p, v) => { mkdir(path.dirname(p)); fs.writeFileSync(p, v); };
           const uid = () => crypto.randomUUID();
           const bh=uid(), bd=uid(), bs=uid(), rh=uid(), rd=uid();
-          write(path.join(bp,'manifest.json'), JSON.stringify({format_version:2,header:{name:'TORRE - Menú y Banco',description:'Objeto MENÚ, economía y transferencias.',uuid:bh,version:[1,0,0],min_engine_version:[1,26,0]},modules:[{type:'data',uuid:bd,version:[1,0,0]},{type:'script',language:'javascript',uuid:bs,version:[1,0,0],entry:'scripts/main.js'}],dependencies:[{module_name:'@minecraft/server',version:'2.12.0'},{module_name:'@minecraft/server-ui',version:'2.4.0'},{uuid:rh,version:[1,0,0]}]},null,2));
-          write(path.join(rp,'manifest.json'), JSON.stringify({format_version:2,header:{name:'TORRE - Texturas',description:'Textura del objeto MENÚ.',uuid:rh,version:[1,0,0],min_engine_version:[1,26,0]},modules:[{type:'resources',uuid:rd,version:[1,0,0]}]},null,2));
-          write(path.join(bp,'items/menu.json'), JSON.stringify({format_version:'1.26.0','minecraft:item':{description:{identifier:'torre:menu',menu_category:{category:'items'}},components:{'minecraft:icon':'torre:menu','minecraft:display_name':{value:'MENÚ'},'minecraft:max_stack_size':1,'minecraft:use_modifiers':{use_duration:0.1,movement_modifier:1.0},'minecraft:food':{nutrition:0,saturation_modifier:'poor',can_always_eat:true}}}},null,2));
-          write(path.join(rp,'textures/item_texture.json'), JSON.stringify({resource_pack_name:'torre_menu',texture_name:'atlas.items',texture_data:{'torre:menu':{textures:'textures/items/menu'}}},null,2));
+          write(path.join(bp,'manifest.json'), JSON.stringify({
+            format_version:2,
+            header:{name:'TORRE - Menú y Banco',description:'Objeto MENÚ, economía y transferencias.',uuid:bh,version:[1,0,1],min_engine_version:[1,26,0]},
+            modules:[{type:'data',uuid:bd,version:[1,0,1]},{type:'script',language:'javascript',uuid:bs,version:[1,0,1],entry:'scripts/main.js'}],
+            dependencies:[{module_name:'@minecraft/server',version:'2.12.0'},{module_name:'@minecraft/server-ui',version:'2.4.0'},{uuid:rh,version:[1,0,1]}]
+          },null,2));
+          write(path.join(rp,'manifest.json'), JSON.stringify({
+            format_version:2,
+            header:{name:'TORRE - Texturas',description:'Textura del objeto MENÚ.',uuid:rh,version:[1,0,1],min_engine_version:[1,26,0]},
+            modules:[{type:'resources',uuid:rd,version:[1,0,1]}]
+          },null,2));
+          write(path.join(bp,'items/menu.json'), JSON.stringify({
+            format_version:'1.26.0',
+            'minecraft:item':{
+              description:{identifier:'torre:menu',menu_category:{category:'items'}},
+              components:{
+                'minecraft:icon':{textures:{default:'torre:menu'}},
+                'minecraft:display_name':{value:'MENÚ'},
+                'minecraft:max_stack_size':1,
+                'minecraft:use_modifiers':{use_duration:0.1,movement_modifier:1.0},
+                'torre:open_menu':{}
+              }
+            }
+          },null,2));
+          write(path.join(rp,'textures/item_texture.json'), JSON.stringify({
+            resource_pack_name:'torre_menu',
+            texture_name:'atlas.items',
+            texture_data:{'torre:menu':{textures:'textures/items/menu'}}
+          },null,2));
           const tex=fs.readFileSync(path.join(root,'texture/menu.png.base64'),'utf8').trim();
-          write(path.join(rp,'textures/items/menu.png'), Buffer.from(tex,'base64'));
+          const png=Buffer.from(tex,'base64');
+          if(png.length<100 || png.readUInt32BE(0)!==0x89504e47) throw new Error('La textura menu.png no es un PNG válido');
+          write(path.join(rp,'textures/items/menu.png'), png);
           write(path.join(rp,'texts/languages.json'), JSON.stringify(['es_ES','en_US']));
           write(path.join(rp,'texts/es_ES.lang'),'item.torre:menu=MENÚ\n');
           write(path.join(rp,'texts/en_US.lang'),'item.torre:menu=MENU\n');
           write(path.join(bp,'scripts/main.js'), `import { world, system, ItemStack } from '@minecraft/server';
           import { ActionFormData, ModalFormData, MessageFormData } from '@minecraft/server-ui';
+
           const OBJ='dinero', START=1000, ITEM='torre:menu';
-          function objective(){ return world.scoreboard.getObjective(OBJ) ?? world.scoreboard.addObjective(OBJ,'Dinero'); }
-          function balance(p){ const o=objective(); let n=o.getScore(p); if(n===undefined){o.setScore(p,START);n=START;} return n; }
-          function inventory(p){return p.getComponent('minecraft:inventory')?.container;}
-          function giveMenu(p){const c=inventory(p); if(!c)return; for(let i=0;i<c.size;i++)if(c.getItem(i)?.typeId===ITEM)return; c.addItem(new ItemStack(ITEM,1));}
-          function main(p){const n=balance(p); new ActionFormData().title('TORRE').body('Tu saldo: '+n+' monedas').button('Banco\\nTransferir dinero').show(p).then(r=>{if(!r.canceled&&r.selection===0)bank(p);}).catch(()=>{});}
-          function bank(p){const n=balance(p), players=world.getAllPlayers().filter(x=>x.id!==p.id); if(!players.length){new ActionFormData().title('Banco').body('Saldo: '+n+'\\nNo hay otros jugadores conectados.').button('Volver').show(p).then(()=>main(p)).catch(()=>{});return;} const ids=players.map(x=>x.id), names=players.map(x=>x.name); new ModalFormData().title('Banco - Transferencia').dropdown('Destinatario',names).textField('Cantidad de monedas','Ejemplo: 100').show(p).then(r=>{if(r.canceled||!r.formValues)return;const ix=Number(r.formValues[0]),raw=String(r.formValues[1]??'').trim(),amt=Number(raw);if(!Number.isInteger(ix)||ix<0||ix>=ids.length||!/^\\d+$/.test(raw)||!Number.isSafeInteger(amt)||amt<=0){p.sendMessage('§cCantidad o destinatario no válido.');return;}const target=world.getAllPlayers().find(x=>x.id===ids[ix]);if(!target){p.sendMessage('§cEl jugador ya no está conectado.');return;}new MessageFormData().title('Confirmar').body('Enviar '+amt+' monedas a '+target.name+'?').button1('Enviar').button2('Cancelar').show(p).then(c=>{if(c.canceled||c.selection!==0)return;const t=world.getAllPlayers().find(x=>x.id===ids[ix]);if(!t){p.sendMessage('§cEl jugador se desconectó.');return;}const o=objective(),from=balance(p),to=balance(t);if(from<amt){p.sendMessage('§cSaldo insuficiente.');return;}o.setScore(p,from-amt);o.setScore(t,to+amt);p.sendMessage('§aHas enviado '+amt+' monedas a '+t.name+'. Saldo: '+(from-amt));t.sendMessage('§a'+p.name+' te ha enviado '+amt+' monedas.');}).catch(()=>{});}).catch(()=>{});}
-          world.afterEvents.playerSpawn.subscribe(e=>{system.run(()=>{try{balance(e.player);giveMenu(e.player);}catch(err){e.player.sendMessage('§c[ TORRE ] Error al preparar el menú o el saldo.');}});});
-          world.beforeEvents.itemUse.subscribe(e=>{if(e.itemStack?.typeId!==ITEM)return;e.cancel=true;const p=e.source;system.run(()=>{try{if(p.isValid())main(p);}catch{}});});
+          let objectiveReady=false;
+
+          function objective(){
+            let obj=world.scoreboard.getObjective(OBJ);
+            if(!obj) obj=world.scoreboard.addObjective(OBJ,'Dinero');
+            objectiveReady=true;
+            return obj;
+          }
+          function balance(p){
+            const obj=objective();
+            let score=obj.getScore(p);
+            if(score===undefined){ obj.setScore(p,START); score=START; }
+            return score;
+          }
+          function inventory(p){ return p.getComponent('minecraft:inventory')?.container; }
+          function giveMenu(p){
+            const c=inventory(p);
+            if(!c) return;
+            for(let i=0;i<c.size;i++) if(c.getItem(i)?.typeId===ITEM) return;
+            const leftover=c.addItem(new ItemStack(ITEM,1));
+            if(leftover) p.sendMessage('§e[ TORRE ] Tu inventario está lleno; libera un espacio para recibir MENÚ.');
+          }
+          function safeMain(p){
+            if(!p || !p.isValid()) return;
+            try { balance(p); new ActionFormData().title('TORRE').body('Tu saldo: '+balance(p)+' monedas').button('Banco - Transferir dinero').show(p).then(r=>{if(!r.canceled&&r.selection===0) bank(p);}).catch(()=>p.sendMessage('§c[ TORRE ] No se pudo mostrar el menú.')); }
+            catch(err){ p.sendMessage('§c[ TORRE ] Error al abrir el menú: '+String(err)); }
+          }
+          function bank(p){
+            const n=balance(p), players=world.getAllPlayers().filter(x=>x.id!==p.id);
+            if(!players.length){
+              new ActionFormData().title('Banco').body('Saldo: '+n+' monedas. No hay otros jugadores conectados.').button('Volver').show(p).then(()=>safeMain(p)).catch(()=>{});
+              return;
+            }
+            const ids=players.map(x=>x.id), names=players.map(x=>x.name);
+            new ModalFormData().title('Banco - Transferencia').dropdown('Destinatario',names).textField('Cantidad de monedas','Ejemplo: 100').show(p).then(r=>{
+              if(r.canceled||!r.formValues)return;
+              const ix=Number(r.formValues[0]), raw=String(r.formValues[1]??'').trim(), amt=Number(raw);
+              if(!Number.isInteger(ix)||ix<0||ix>=ids.length||!/^\\d+$/.test(raw)||!Number.isSafeInteger(amt)||amt<=0){p.sendMessage('§cCantidad o destinatario no válido.');return;}
+              const target=world.getAllPlayers().find(x=>x.id===ids[ix]);
+              if(!target){p.sendMessage('§cEl jugador ya no está conectado.');return;}
+              new MessageFormData().title('Confirmar transferencia').body('¿Enviar '+amt+' monedas a '+target.name+'?').button1('Enviar').button2('Cancelar').show(p).then(c=>{
+                if(c.canceled||c.selection!==0)return;
+                const t=world.getAllPlayers().find(x=>x.id===ids[ix]);
+                if(!t){p.sendMessage('§cEl jugador se desconectó.');return;}
+                const obj=objective(), from=balance(p), to=balance(t);
+                if(from<amt){p.sendMessage('§cSaldo insuficiente.');return;}
+                obj.setScore(p,from-amt); obj.setScore(t,to+amt);
+                p.sendMessage('§aHas enviado '+amt+' monedas a '+t.name+'. Saldo: '+(from-amt));
+                t.sendMessage('§a'+p.name+' te ha enviado '+amt+' monedas.');
+              }).catch(()=>{});
+            }).catch(()=>{});
+          }
+
+          // Registrar el componente de uso del objeto antes de cargar el mundo.
+          system.beforeEvents.startup.subscribe(({itemComponentRegistry})=>{
+            itemComponentRegistry.registerCustomComponent('torre:open_menu',{
+              onUse(event){
+                const player=event.source;
+                if(player?.typeId!=='minecraft:player') return;
+                system.run(()=>safeMain(player));
+              }
+            });
+          });
+
+          // Crear el objetivo nada más iniciar el mundo y asignar saldo/item al aparecer cada jugador.
+          system.run(()=>{ try { objective(); } catch(err) { console.warn('[TORRE] No se pudo crear el objetivo dinero: '+String(err)); } });
+          world.afterEvents.playerSpawn.subscribe(event=>{
+            system.run(()=>{
+              try {
+                const p=event.player;
+                balance(p);
+                giveMenu(p);
+                p.sendMessage('§a[ TORRE ] Sistema activo. Saldo inicial: '+START+' monedas.');
+              } catch(err) {
+                event.player.sendMessage('§c[ TORRE ] Error al preparar el banco: '+String(err));
+                console.warn('[TORRE] playerSpawn: '+String(err));
+              }
+            });
+          });
           `);
-          for (const [folder, out] of [[bp,'TORRE_Menu_BP.mcpack'],[rp,'TORRE_Menu_RP.mcpack']]) {
+          for (const [folder,out] of [[bp,'TORRE_Menu_BP.mcpack'],[rp,'TORRE_Menu_RP.mcpack']]) {
             const archive=path.join(root,out);
             execFileSync('zip',['-qr',archive,'.'],{cwd:folder});
           }
