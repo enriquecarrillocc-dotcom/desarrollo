@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "TORRE - Menú y Banco (Prueba)",
+    "description": "Objeto MENÚ, economía Scoreboard y transferencias.",
+    "uuid": "e3df5f40-8d75-4af3-b2e1-2db1a4c10a01",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "a1a0e9c5-9d6c-4f20-a96a-bebf19e6b102",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "8cb11c7d-fb31-40a6-bc87-54c9712c4d03",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.12.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.4.0"
+    },
+    {
+      "uuid": "f7b2c541-2d12-4f73-b35e-0b2cdbd6e104",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}
