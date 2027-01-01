@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "TORRE - Menú (Texturas)",
+    "description": "Textura del objeto MENÚ.",
+    "uuid": "f7b2c541-2d12-4f73-b35e-0b2cdbd6e104",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "6c4a0f7b-8a4d-45a3-b7e4-9f4bca6e7105",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}
