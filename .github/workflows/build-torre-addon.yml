@@ -93,7 +93,7 @@ jobs:
             if(leftover) p.sendMessage('§e[ TORRE ] Tu inventario está lleno; libera un espacio para recibir MENÚ.');
           }
           function safeMain(p){
-            if(!p || !p.isValid()) return;
+            if(!p || !p.isValid) return;
             try { balance(p); new ActionFormData().title('TORRE').body('Tu saldo: '+balance(p)+' monedas').button('Banco - Transferir dinero').show(p).then(r=>{if(!r.canceled&&r.selection===0) bank(p);}).catch(()=>p.sendMessage('§c[ TORRE ] No se pudo mostrar el menú.')); }
             catch(err){ p.sendMessage('§c[ TORRE ] Error al abrir el menú: '+String(err)); }
           }
