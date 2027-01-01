@@ -1,0 +1,61 @@
+name: Build TORRE addon
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'TORRE/Menu/**'
+      - '.github/workflows/build-torre-addon.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build packs
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const crypto = require('crypto');
+          const { execFileSync } = require('child_process');
+          const root = path.resolve('TORRE/Menu');
+          const bp = path.join(root, 'TORRE_Menu_BP');
+          const rp = path.join(root, 'TORRE_Menu_RP');
+          const mkdir = p => fs.mkdirSync(p, {recursive:true});
+          const write = (p, v) => { mkdir(path.dirname(p)); fs.writeFileSync(p, v); };
+          const uid = () => crypto.randomUUID();
+          const bh=uid(), bd=uid(), bs=uid(), rh=uid(), rd=uid();
+          write(path.join(bp,'manifest.json'), JSON.stringify({format_version:2,header:{name:'TORRE - Menú y Banco',description:'Objeto MENÚ, economía y transferencias.',uuid:bh,version:[1,0,0],min_engine_version:[1,26,0]},modules:[{type:'data',uuid:bd,version:[1,0,0]},{type:'script',language:'javascript',uuid:bs,version:[1,0,0],entry:'scripts/main.js'}],dependencies:[{module_name:'@minecraft/server',version:'2.12.0'},{module_name:'@minecraft/server-ui',version:'2.4.0'},{uuid:rh,version:[1,0,0]}]},null,2));
+          write(path.join(rp,'manifest.json'), JSON.stringify({format_version:2,header:{name:'TORRE - Texturas',description:'Textura del objeto MENÚ.',uuid:rh,version:[1,0,0],min_engine_version:[1,26,0]},modules:[{type:'resources',uuid:rd,version:[1,0,0]}]},null,2));
+          write(path.join(bp,'items/menu.json'), JSON.stringify({format_version:'1.26.0','minecraft:item':{description:{identifier:'torre:menu',menu_category:{category:'items'}},components:{'minecraft:icon':'torre:menu','minecraft:display_name':{value:'MENÚ'},'minecraft:max_stack_size':1,'minecraft:use_modifiers':{use_duration:0.1,movement_modifier:1.0},'minecraft:food':{nutrition:0,saturation_modifier:'poor',can_always_eat:true}}}},null,2));
+          write(path.join(rp,'textures/item_texture.json'), JSON.stringify({resource_pack_name:'torre_menu',texture_name:'atlas.items',texture_data:{'torre:menu':{textures:'textures/items/menu'}}},null,2));
+          const tex=fs.readFileSync(path.join(root,'texture/menu.png.base64'),'utf8').trim();
+          write(path.join(rp,'textures/items/menu.png'), Buffer.from(tex,'base64'));
+          write(path.join(rp,'texts/languages.json'), JSON.stringify(['es_ES','en_US']));
+          write(path.join(rp,'texts/es_ES.lang'),'item.torre:menu=MENÚ\n');
+          write(path.join(rp,'texts/en_US.lang'),'item.torre:menu=MENU\n');
+          write(path.join(bp,'scripts/main.js'), `import { world, system, ItemStack } from '@minecraft/server';
+          import { ActionFormData, ModalFormData, MessageFormData } from '@minecraft/server-ui';
+          const OBJ='dinero', START=1000, ITEM='torre:menu';
+          function objective(){ return world.scoreboard.getObjective(OBJ) ?? world.scoreboard.addObjective(OBJ,'Dinero'); }
+          function balance(p){ const o=objective(); let n=o.getScore(p); if(n===undefined){o.setScore(p,START);n=START;} return n; }
+          function inventory(p){return p.getComponent('minecraft:inventory')?.container;}
+          function giveMenu(p){const c=inventory(p); if(!c)return; for(let i=0;i<c.size;i++)if(c.getItem(i)?.typeId===ITEM)return; c.addItem(new ItemStack(ITEM,1));}
+          function main(p){const n=balance(p); new ActionFormData().title('TORRE').body('Tu saldo: '+n+' monedas').button('Banco\\nTransferir dinero').show(p).then(r=>{if(!r.canceled&&r.selection===0)bank(p);}).catch(()=>{});}
+          function bank(p){const n=balance(p), players=world.getAllPlayers().filter(x=>x.id!==p.id); if(!players.length){new ActionFormData().title('Banco').body('Saldo: '+n+'\\nNo hay otros jugadores conectados.').button('Volver').show(p).then(()=>main(p)).catch(()=>{});return;} const ids=players.map(x=>x.id), names=players.map(x=>x.name); new ModalFormData().title('Banco - Transferencia').dropdown('Destinatario',names).textField('Cantidad de monedas','Ejemplo: 100').show(p).then(r=>{if(r.canceled||!r.formValues)return;const ix=Number(r.formValues[0]),raw=String(r.formValues[1]??'').trim(),amt=Number(raw);if(!Number.isInteger(ix)||ix<0||ix>=ids.length||!/^\\d+$/.test(raw)||!Number.isSafeInteger(amt)||amt<=0){p.sendMessage('§cCantidad o destinatario no válido.');return;}const target=world.getAllPlayers().find(x=>x.id===ids[ix]);if(!target){p.sendMessage('§cEl jugador ya no está conectado.');return;}new MessageFormData().title('Confirmar').body('Enviar '+amt+' monedas a '+target.name+'?').button1('Enviar').button2('Cancelar').show(p).then(c=>{if(c.canceled||c.selection!==0)return;const t=world.getAllPlayers().find(x=>x.id===ids[ix]);if(!t){p.sendMessage('§cEl jugador se desconectó.');return;}const o=objective(),from=balance(p),to=balance(t);if(from<amt){p.sendMessage('§cSaldo insuficiente.');return;}o.setScore(p,from-amt);o.setScore(t,to+amt);p.sendMessage('§aHas enviado '+amt+' monedas a '+t.name+'. Saldo: '+(from-amt));t.sendMessage('§a'+p.name+' te ha enviado '+amt+' monedas.');}).catch(()=>{});}).catch(()=>{});}
+          world.afterEvents.playerSpawn.subscribe(e=>{system.run(()=>{try{balance(e.player);giveMenu(e.player);}catch(err){e.player.sendMessage('§c[ TORRE ] Error al preparar el menú o el saldo.');}});});
+          world.beforeEvents.itemUse.subscribe(e=>{if(e.itemStack?.typeId!==ITEM)return;e.cancel=true;const p=e.source;system.run(()=>{try{if(p.isValid())main(p);}catch{}});});
+          `);
+          for (const [folder, out] of [[bp,'TORRE_Menu_BP.mcpack'],[rp,'TORRE_Menu_RP.mcpack']]) {
+            const archive=path.join(root,out);
+            execFileSync('zip',['-qr',archive,'.'],{cwd:folder});
+          }
+          execFileSync('zip',['-q','-j',path.join(root,'TORRE_Menu_Banco_Prueba.mcaddon'),path.join(root,'TORRE_Menu_BP.mcpack'),path.join(root,'TORRE_Menu_RP.mcpack')]);
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TORRE_Menu_Banco_Prueba
+          path: TORRE/Menu/TORRE_Menu_Banco_Prueba.mcaddon
+          if-no-files-found: error
