@@ -25,8 +25,11 @@ jobs:
           const rp = path.join(root, 'TORRE_Menu_RP');
           const mkdir = p => fs.mkdirSync(p, {recursive:true});
           const write = (p, v) => { mkdir(path.dirname(p)); fs.writeFileSync(p, v); };
-          const uid = () => crypto.randomUUID();
-          const bh=uid(), bd=uid(), bs=uid(), rh=uid(), rd=uid();
+          const bh='b6a1a1d0-5f3b-4a81-9a31-4c8f2f1e1001';
+          const bd='b6a1a1d0-5f3b-4a81-9a31-4c8f2f1e1002';
+          const bs='b6a1a1d0-5f3b-4a81-9a31-4c8f2f1e1003';
+          const rh='b6a1a1d0-5f3b-4a81-9a31-4c8f2f1e1004';
+          const rd='b6a1a1d0-5f3b-4a81-9a31-4c8f2f1e1005';
           write(path.join(bp,'manifest.json'), JSON.stringify({
             format_version:2,
             header:{name:'TORRE - Menú y Banco',description:'Objeto MENÚ, economía y transferencias.',uuid:bh,version:[1,0,1],min_engine_version:[1,26,0]},
